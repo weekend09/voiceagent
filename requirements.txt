@@ -1,0 +1,7 @@
+streamlit>=1.40
+openai>=1.70
+openai-agents>=0.0.14
+firecrawl-py>=1.15
+qdrant-client>=1.10
+fastembed>=0.5
+python-dotenv>=1.0
