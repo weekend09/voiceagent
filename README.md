@@ -1,29 +1,33 @@
 # Customer Support Voice Agent
 
-Crawls a documentation site, indexes it in Qdrant, and answers questions with text plus a spoken reply.
+Multi-source documentation support assistant with streaming answers, metadata-filtered Qdrant retrieval, guided support flows, voice playback/input, and local-model fallbacks.
 
 ## Run
 ```bash
-python -m venv .venv && source .venv/bin/activate
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env        # optional: pre-fill the sidebar fields
+cp .env.example .env        # optional: pre-fill API keys or local Ollama settings
 streamlit run customer_support_voice_agent.py
 ```
-Then enter your keys and a docs URL in the sidebar, click **Initialize System**, and ask a question.
 
-## Flow
-1. Firecrawl crawls the docs -> pages are split into overlapping chunks -> FastEmbed vectors -> Qdrant
-2. A question is embedded, the top 3 chunks are retrieved, and GPT-4o answers using them plus the last 3 turns
-3. A second GPT-4o agent rewrites the answer as a speakable script (no markdown, URLs or code)
-4. gpt-4o-mini-tts reads it in the selected voice; the mp3 can be played or downloaded
+Open **Add docs** to crawl a documentation URL (Firecrawl or built-in HTTP crawler) or upload local Markdown/text/HTML/JSON files, then ask a question or launch a **Guided flow**.
 
-## Changes from the tutorial
-- Stubs filled in: crawling, chunking, batched embeddings, context building, error handling
-- Pages are chunked, not embedded whole, so retrieval is more precise
-- The speech-script agent runs on `gpt-4o`; `gpt-4o-mini-tts` is a speech model and can't power a chat agent
-- Conversation memory (last 3 turns) so follow-up questions work
-- The query runs from a form and results are kept in session state, so clicking Download no longer re-runs it
-- Audio is held in memory instead of temp files; sources are shown; re-initializing rebuilds the collection
+## Features & Architecture
+- **Streaming responses** (`voice_agent/llm.py`): Streams grounded Markdown answers token-by-token via `openai-agents` (`Runner.run_streamed`) or local Ollama (`/api/chat`) into `st.write_stream`, with live `st.status` tool-step timelines.
+- **Multiple doc sources with metadata filters** (`voice_agent/ingestion.py`, `voice_agent/knowledge_base.py`): Heading-aware Markdown chunking (`section` breadcrumbs) indexed into Qdrant with `source_id`, `source_name`, and `source_type` keyword filters. Sources can be added, uploaded, filtered, or removed individually without wiping the whole collection.
+- **Guided support flows** (`voice_agent/flows.py`): Interactive diagnostic workflows (*Onboarding & setup*, *Troubleshoot an error*, *Auth & configuration check*, *Feature walkthrough*) plus contextual follow-up suggestion pills after every answer.
+- **Voice input & spoken replies** (`voice_agent/speech.py`): Rewrites answers into natural speakable scripts, synthesizes MP3 via `gpt-4o-mini-tts` (with local Windows SAPI WAV or script-only fallback), shows an accessible transcript, and supports voice dictation in `st.chat_input`.
+- **Primary + local fallback backends** (`voice_agent/config.py`):
+  - **Vector DB**: Qdrant Cloud (primary) -> local disk Qdrant (`./.qdrant_local`) or in-memory
+  - **Crawler**: Firecrawl (primary) -> built-in same-origin HTTP crawler + direct file uploads
+  - **Embeddings**: Local FastEmbed (`TextEmbedding`)
+  - **LLM**: OpenAI `gpt-4o` (primary) -> local Ollama -> offline extractive fallback
+  - **TTS**: OpenAI `gpt-4o-mini-tts` (primary) -> local system speech / script-only fallback
 
-## Next ideas
-Streaming responses, multiple doc sources with metadata filters, guided support flows, a local-model fallback.
+## Tests
+Run the unit and Streamlit `AppTest` suite from `files/`:
+```bash
+python -m unittest discover -s tests -v
+```

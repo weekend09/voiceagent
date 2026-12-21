@@ -6,3 +6,6 @@ __pycache__/
 .vscode/
 .idea/
 Thumbs.db
+.qdrant_local/
+.streamlit/secrets.toml
+.pytest_cache/
